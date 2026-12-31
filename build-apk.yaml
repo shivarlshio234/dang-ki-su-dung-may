@@ -1,0 +1,99 @@
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: android-actions/setup-android@v3
+      - name: Install dependencies & sync Capacitor
+        run: |
+          npm ci || npm install
+          npx cap sync android
+      - name: Apply android-template Kotlin files & AndroidManifest.xml
+        run: |
+          set -euo pipefail
+          SRC_JAVA="android-template/src/main/java/vn/tieudoan371/monitor"
+          DST_JAVA="android/app/src/main/java/vn/tieudoan371/monitor"
+          mkdir -p "$DST_JAVA"
+          cp -f "$SRC_JAVA/"*.kt "$DST_JAVA/"
+
+          SRC_MANIFEST="android-template/AndroidManifest.xml"
+          DST_MANIFEST="android/app/src/main/AndroidManifest.xml"
+          if [ -f "$SRC_MANIFEST" ]; then
+            python3 - "$SRC_MANIFEST" "$DST_MANIFEST" <<'PY'
+import sys, xml.etree.ElementTree as ET
+
+src_path, dst_path = sys.argv[1], sys.argv[2]
+NS_ANDROID = "http://schemas.android.com/apk/res/android"
+NS_TOOLS = "http://schemas.android.com/tools"
+ET.register_namespace("android", NS_ANDROID)
+ET.register_namespace("tools", NS_TOOLS)
+
+src_tree = ET.parse(src_path)
+src_root = src_tree.getroot()
+dst_tree = ET.parse(dst_path)
+dst_root = dst_tree.getroot()
+
+dst_root.set(f"{{{NS_TOOLS}}}ignore", dst_root.get(f"{{{NS_TOOLS}}}ignore", ""))
+if not dst_root.get(f"{{{NS_TOOLS}}}ignore"):
+    dst_root.attrib.pop(f"{{{NS_TOOLS}}}ignore", None)
+
+existing_perms = {
+    el.get(f"{{{NS_ANDROID}}}name")
+    for el in dst_root.findall("uses-permission")
+}
+for perm in src_root.findall("uses-permission"):
+    name = perm.get(f"{{{NS_ANDROID}}}name")
+    if name and name not in existing_perms:
+        new_perm = ET.Element("uses-permission")
+        for k, v in perm.attrib.items():
+            new_perm.set(k, v)
+        dst_root.insert(0, new_perm)
+        existing_perms.add(name)
+
+src_app = src_root.find("application")
+dst_app = dst_root.find("application")
+if src_app is not None and dst_app is not None:
+    label = src_app.get(f"{{{NS_ANDROID}}}label")
+    if label:
+        dst_app.set(f"{{{NS_ANDROID}}}label", label)
+    existing_acts = {
+        el.get(f"{{{NS_ANDROID}}}name")
+        for el in dst_app.findall("activity")
+    }
+    for act in src_app.findall("activity"):
+        name = act.get(f"{{{NS_ANDROID}}}name")
+        if name == ".LockActivity" and name not in existing_acts:
+            new_act = ET.Element("activity")
+            for k, v in act.attrib.items():
+                new_act.set(k, v)
+            for child in act:
+                new_act.append(child)
+            dst_app.append(new_act)
+
+dst_tree.write(dst_path, encoding="utf-8", xml_declaration=True)
+PY
+          fi
+      - name: Build Debug APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk

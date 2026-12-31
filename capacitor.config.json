@@ -1,0 +1,8 @@
+{
+  "appId": "vn.tieudoan371.monitor",
+  "appName": "QuanLyThietBi",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  }
+}

@@ -1,0 +1,724 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Hệ Thống Giám Sát &amp; Quản Lý Thiết Bị Di Động</title>
+
+    <meta name="theme-color" content="#3D4A2E">
+    <link rel="manifest" href="./manifest.webmanifest">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Quản Lý Thiết Bị">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@300;400;500;600;700&family=Quicksand:wght@500;600;700&display=swap" rel="stylesheet">
+
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/mammoth@1.6.0/mammoth.browser.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
+
+    <style>
+        :root {
+            --bg-body: #f5f7f2; --bg-card: #ffffff; --bg-soft: #eef2e6;
+            --text-main: #1e293b; --text-muted: #64748b; --text-heading: #2d3722;
+            --border-color: #cdd7b5; --olive-900: #1e241b; --olive-800: #2d3722;
+            --olive-700: #3d4a2e; --yellow-400: #facc15; --yellow-300: #fde047;
+            --emerald-600: #059669; --emerald-700: #047857; --amber-600: #d97706;
+            --red-600: #dc2626; --sky-700: #0369a1;
+            --shadow-sm: 0 2px 8px rgba(30, 36, 27, 0.06); --shadow-lg: 0 12px 32px rgba(30, 36, 27, 0.16);
+        }
+        html.dark {
+            --bg-body: #1a2117; --bg-card: #252e20; --bg-soft: #1e261a;
+            --text-main: #f1f5f9; --text-muted: #b6c2a3; --text-heading: #f8fafc; --border-color: #3d4a2e;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: 'Be Vietnam Pro', sans-serif; background: var(--bg-body); color: var(--text-main); line-height: 1.6; }
+        h1, h2, h3, h4 { font-family: 'Quicksand', sans-serif; color: var(--text-heading); }
+        code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.9em; background: rgba(111,133,67,0.16); padding: 1px 5px; border-radius: 5px; }
+        .hidden { display: none !important; }
+        .camo-bg { background: linear-gradient(135deg, #2d3722, #1e241b); }
+        #loadingScreen, #loginScreen, #lockOverlay, #authModal, #wipeModal { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; padding: 16px; }
+        .overlay-dark { background: rgba(0,0,0,0.84); backdrop-filter: blur(6px); }
+        .auth-card { width: 100%; max-width: 480px; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 24px; padding: 24px; box-shadow: var(--shadow-lg); }
+        .lock-card, .wipe-card { border: 2px solid var(--red-600); }
+        .modal-card { border: 2px solid var(--yellow-400); }
+        header { position: sticky; top: 0; z-index: 30; background: rgba(45,55,34,0.96); color: #fff; border-bottom: 1px solid var(--olive-700); }
+        .header-inner { max-width: 1280px; margin: 0 auto; padding: 12px 20px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+        main { max-width: 1280px; margin: 0 auto; padding: 24px 20px 48px; display: flex; flex-direction: column; gap: 24px; }
+        .card { background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 24px; padding: 20px; box-shadow: var(--shadow-sm); }
+        .sub-card { background: var(--bg-soft); border: 1px solid var(--border-color); border-radius: 16px; padding: 14px; }
+        .grid-kpi { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+        .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+        .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
+        .grid-1-2 { display: grid; grid-template-columns: 1fr 2fr; gap: 16px; }
+        .grid-2-1 { display: grid; grid-template-columns: 2fr 1fr; gap: 16px; }
+        @media (max-width: 900px) { .grid-kpi, .grid-3, .grid-2, .grid-1-2, .grid-2-1 { grid-template-columns: 1fr; } }
+        input, select, textarea { width: 100%; min-height: 42px; padding: 8px 12px; border-radius: 12px; border: 1px solid var(--border-color); background: var(--bg-soft); color: var(--text-main); font-family: inherit; }
+        button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 38px; padding: 8px 14px; border-radius: 12px; border: none; cursor: pointer; font-weight: 600; font-size: 12px; font-family: inherit; }
+        .btn-primary { background: var(--olive-700); color: #fff; }
+        .btn-emerald { background: var(--emerald-700); color: #fff; }
+        .btn-sky { background: var(--sky-700); color: #fff; }
+        .btn-yellow { background: var(--yellow-400); color: #1e241b; }
+        .btn-red { background: var(--red-600); color: #fff; }
+        .btn-soft { background: var(--bg-soft); color: var(--text-main); border: 1px solid var(--border-color); }
+        .badge { display: inline-flex; padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 600; }
+        .badge-green { background: #d1fae5; color: #065f46; }
+        .badge-red { background: #fee2e2; color: #991b1b; }
+        .badge-amber { background: #fef3c7; color: #92400e; }
+        .row-between { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+        .row-gap { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+        .stack { display: flex; flex-direction: column; gap: 12px; }
+        .warn-banner { background: #fef2f2; border: 1px solid var(--red-600); color: #991b1b; border-radius: 14px; padding: 12px 16px; font-weight: 700; }
+        .install-panel { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; }
+        .table-wrap { overflow-x: auto; border-radius: 14px; border: 1px solid var(--border-color); }
+        table { width: 100%; border-collapse: collapse; font-size: 13px; text-align: left; }
+        thead { background: var(--olive-700); color: #fff; font-size: 11px; text-transform: uppercase; }
+        th, td { padding: 10px 12px; border-bottom: 1px solid var(--border-color); }
+        .scroll-sm { max-height: 200px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
+        #sigCanvas { width: 100%; height: 120px; border-radius: 14px; border: 2px dashed var(--border-color); background: #fff; touch-action: none; }
+        #toast { position: fixed; bottom: 20px; right: 20px; z-index: 60; background: var(--olive-800); color: #fff; padding: 12px 16px; border-radius: 14px; font-size: 13px; }
+        .text-xs { font-size: 12px; }
+        .text-muted { color: var(--text-muted); }
+        .font-bold { font-weight: 700; }
+        @media print {
+            header, .no-print, #lockOverlay, #authModal, #wipeModal { display: none !important; }
+        }
+    </style>
+</head>
+<body>
+    <div id="loadingScreen" class="camo-bg" style="color:#fff;">
+        <div class="stack" style="text-align:center;">
+            <h2 style="color:var(--yellow-300);">Đang khởi tạo hệ thống...</h2>
+            <p id="loadingText" style="font-size:13px;">Kiểm tra định danh máy &amp; bridge native</p>
+        </div>
+    </div>
+
+    <div id="loginScreen" class="hidden camo-bg">
+        <div class="auth-card">
+            <h2 style="text-align:center; margin-bottom:12px;">Đăng Nhập Thiết Bị</h2>
+            <form id="loginForm" class="stack">
+                <input id="loginUser" required placeholder="Tên tài khoản (admin / user01)">
+                <input id="loginPass" type="password" required placeholder="Mật khẩu">
+                <button type="submit" class="btn-primary">Vào hệ thống</button>
+            </form>
+            <div class="row-between" style="margin-top:14px; font-size:12px;">
+                <span>Mã máy: <code id="loginDevId">—</code></span>
+                <span id="runtimeBadge" class="badge badge-amber">Web/PWA</span>
+            </div>
+        </div>
+    </div>
+
+    <div id="mainApp" class="hidden">
+        <header>
+            <div class="header-inner">
+                <div>
+                    <h1 style="color:#fff; font-size:16px;">Trung Tâm Giám Sát Thiết Bị</h1>
+                    <div id="serverSyncBadge" style="font-size:11px; color:#fde047;">Máy chủ: Chưa cấu hình</div>
+                </div>
+                <div class="row-gap">
+                    <span id="devIdBadge" class="badge badge-amber">Máy: —</span>
+                    <span id="timerBadge" class="badge badge-green">Còn lại: —</span>
+                    <button type="button" class="btn-yellow" onclick="openAuthModal()">Xác thực Admin</button>
+                    <button type="button" class="btn-red" onclick="logout()">Đăng xuất</button>
+                </div>
+            </div>
+        </header>
+
+        <main>
+            <div id="expiryWarningBanner" class="warn-banner hidden row-between">
+                <span id="expiryWarningText">Sắp hết thời gian sử dụng! Máy sẽ khóa sau 5 giây.</span>
+                <span id="expiryCountdownBadge" class="badge badge-red">5s</span>
+            </div>
+
+            <section class="card install-panel no-print">
+                <div style="flex:1; min-width:220px;">
+                    <strong>Cài đặt &amp; Tải ứng dụng về điện thoại</strong>
+                    <p class="text-xs text-muted">Android tải file <code>.APK</code> (build từ Capacitor) hoặc cài nhanh PWA. iPhone cài qua Safari.</p>
+                </div>
+                <div class="row-gap">
+                    <button type="button" id="downloadApkBtn" class="btn-primary">⬇ Tải file .APK (Android)</button>
+                    <button type="button" id="installAndroidBtn" class="btn-emerald">Cài nhanh PWA</button>
+                    <button type="button" id="installIphoneBtn" class="btn-sky">Hướng dẫn iPhone</button>
+                </div>
+                <div id="installHelp" class="sub-card text-xs hidden" style="flex-basis:100%;"></div>
+            </section>
+
+            <section class="grid-kpi">
+                <div class="card"><div>Tổng máy</div><b id="statTotal" style="font-size:26px;">0</b></div>
+                <div class="card"><div>Đang hoạt động</div><b id="statOnline" style="font-size:26px; color:var(--emerald-600);">0</b></div>
+                <div class="card"><div>Quá giờ đã báo</div><b id="statOvertime" style="font-size:26px; color:var(--amber-600);">0</b></div>
+                <div class="card"><div>App đã ghi nhận</div><b id="statAppsCount" style="font-size:26px; color:var(--sky-700);">0</b></div>
+            </section>
+
+            <section class="grid-2-1">
+                <div class="card stack">
+                    <div class="row-between">
+                        <h3>Phiếu Đăng Ký &amp; Mã Asset Thay IMEI</h3>
+                        <button type="button" class="btn-soft no-print" onclick="window.print()">In phiếu</button>
+                    </div>
+                    <div class="grid-2">
+                        <input id="slipName" placeholder="Họ tên / Cấp bậc">
+                        <input id="slipUnit" placeholder="Đơn vị">
+                        <input id="slipModel" placeholder="Dòng máy (VD: Galaxy A55)">
+                        <input id="slipAssetTag" placeholder="Mã tài sản / Tem dán (thay IMEI)">
+                        <input id="slipQuota" type="number" min="1" max="1440" value="1" placeholder="Định mức (phút)">
+                        <button type="button" id="saveSlipBtn" class="btn-emerald">Lưu &amp; Bắt đầu đếm giờ</button>
+                    </div>
+                    <canvas id="sigCanvas" width="600" height="120"></canvas>
+                    <div class="row-gap no-print">
+                        <button type="button" id="clearSigBtn" class="btn-soft">Xóa chữ ký</button>
+                        <button type="button" class="btn-red" onclick="openWipeModal(DEV_ID)">Mở màn hình Gỡ / Xóa dữ liệu</button>
+                    </div>
+                    <div id="slipMsg" style="font-size:12px; font-weight:700;"></div>
+                </div>
+
+                <div class="card stack">
+                    <h3>QR Gỡ Cài Đặt &amp; Xóa Dữ Liệu App</h3>
+                    <canvas id="qrWipeCanvas" width="180" height="180" style="align-self:center; background:#fff; border-radius:12px; padding:6px;"></canvas>
+                    <div id="qrWipeUrlText" style="font-size:11px; word-break:break-all; color:var(--text-muted);"></div>
+                </div>
+            </section>
+
+            <section id="ung-dung-da-dung" class="card stack">
+                <div class="row-between">
+                    <div>
+                        <h3>Theo Dõi Thời Gian Sử Dụng Ứng Dụng</h3>
+                        <p class="text-xs text-muted">Hỗ trợ đồng bộ tự động từ UsageStatsManager khi chạy APK Capacitor trên Android.</p>
+                    </div>
+                    <div class="row-gap">
+                        <button type="button" class="btn-emerald" onclick="syncNativeUsageToApp()">↻ Đồng bộ UsageStats (Android)</button>
+                        <select id="appLogDeviceSelect" onchange="renderUsedAppsSection()" style="width:auto;"></select>
+                        <select id="appLogPeriodSelect" onchange="renderUsedAppsSection()" style="width:auto;">
+                            <option value="ALL">Tất cả</option>
+                            <option value="TODAY">Hôm nay</option>
+                            <option value="7D">7 ngày qua</option>
+                        </select>
+                        <button type="button" class="btn-soft" onclick="renderUsedAppsSection()">Làm mới</button>
+                    </div>
+                </div>
+                <div class="grid-1-2">
+                    <form id="appUsageLogForm" class="sub-card stack" style="height:fit-content;">
+                        <div><label class="text-xs font-bold">Thiết bị</label><select id="logDeviceSelect" required></select></div>
+                        <div><label class="text-xs font-bold">Tên ứng dụng</label><input type="text" id="logAppName" placeholder="VD: Zalo, YouTube, TikTok" required></div>
+                        <div class="grid-2" style="gap:10px;">
+                            <div><label class="text-xs font-bold">Số phút dùng</label><input type="number" id="logDurationMin" min="1" max="1440" value="10" required></div>
+                            <div>
+                                <label class="text-xs font-bold">Nhóm</label>
+                                <select id="logCategory">
+                                    <option value="Liên lạc">Liên lạc</option>
+                                    <option value="Học tập">Học tập</option>
+                                    <option value="Giải trí">Giải trí</option>
+                                    <option value="Native">Native</option>
+                                    <option value="Khác">Khác</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div><label class="text-xs font-bold">Package ID (tùy chọn)</label><input type="text" id="logPackageId" placeholder="VD: com.zing.zalo"></div>
+                        <button type="submit" class="btn-primary">+ Ghi nhận sử dụng</button>
+                    </form>
+                    <div class="stack">
+                        <div class="grid-3" style="text-align:center;">
+                            <div class="sub-card"><div class="text-xs text-muted">Số ứng dụng</div><div id="appSummaryCount" class="font-bold">0</div></div>
+                            <div class="sub-card"><div class="text-xs text-muted">Tổng phút</div><div id="appSummaryMinutes" class="font-bold" style="color:var(--emerald-600);">0p</div></div>
+                            <div class="sub-card"><div class="text-xs text-muted">Lượt ghi nhận</div><div id="appSummaryOpens" class="font-bold">0</div></div>
+                        </div>
+                        <div class="table-wrap">
+                            <table>
+                                <thead><tr><th>Ứng dụng</th><th>Nhóm</th><th>Lượt</th><th>Thời gian</th><th>Gần nhất</th></tr></thead>
+                                <tbody id="usedAppsSummaryBody"></tbody>
+                            </table>
+                        </div>
+                        <div id="usedAppsHistoryList" class="scroll-sm"></div>
+                    </div>
+                </div>
+            </section>
+
+            <section id="adminSection" class="card stack hidden">
+                <div class="row-between">
+                    <h3>Điều Khiển Khóa Máy, Báo Cáo Máy Chủ &amp; Cấu Hình .APK (Admin)</h3>
+                    <button type="button" class="btn-soft" onclick="transferAdminDeviceToCurrent()">Gán máy này làm Admin</button>
+                </div>
+
+                <div class="sub-card stack">
+                    <div class="grid-kpi">
+                        <div><label class="text-xs font-bold">Chọn máy</label><select id="admTargetDevId"></select></div>
+                        <div><label class="text-xs font-bold">Gia hạn (phút)</label><input id="admExtendMin" type="number" min="1" max="1440" value="15"></div>
+                        <div><label class="text-xs font-bold">Đặt định mức mới (phút)</label><input id="admSetQuotaMin" type="number" min="1" max="1440" value="30"></div>
+                        <div class="row-gap" style="align-items:flex-end;">
+                            <button type="button" id="admUnlockBtn" class="btn-emerald">Mở khóa</button>
+                            <button type="button" id="admSetQuotaBtn" class="btn-primary">Đặt phút</button>
+                            <button type="button" id="admLockBtn" class="btn-red">Khóa ngay</button>
+                        </div>
+                    </div>
+                    <div class="table-wrap">
+                        <table>
+                            <thead><tr><th>device_id</th><th>Chủ máy / Tem</th><th>Đã dùng / Định mức</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
+                            <tbody id="adminDevicesBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="grid-2">
+                    <div class="stack">
+                        <label class="text-xs"><b>Endpoint báo quá giờ</b> (Supabase REST / Edge Function / Webhook)</label>
+                        <input id="serverReportUrl" placeholder="https://.../rest/v1/device_overtime_alerts">
+                    </div>
+                    <div class="stack">
+                        <label class="text-xs"><b>Đường dẫn tải file .APK</b></label>
+                        <input id="apkDownloadUrlInput" placeholder="https://github.com/<user>/<repo>/releases/latest/download/app-release.apk">
+                    </div>
+                </div>
+                <div class="row-gap">
+                    <button type="button" class="btn-primary" onclick="saveServerConfig()">Lưu cấu hình máy chủ &amp; .APK</button>
+                </div>
+                <div id="serverEventLog" class="sub-card stack" style="max-height:180px; overflow:auto; font-size:12px;"></div>
+            </section>
+        </main>
+    </div>
+
+    <div id="lockOverlay" class="hidden overlay-dark">
+        <div class="auth-card lock-card stack">
+            <h2 style="color:var(--red-600);">MÁY ĐÃ KHÓA — HẾT THỜI GIAN</h2>
+            <p id="lockDetails" style="font-size:13px;"></p>
+            <div class="row-gap">
+                <button type="button" class="btn-yellow" onclick="openAuthModal()">Xác thực Admin mở khóa</button>
+                <button type="button" class="btn-soft" onclick="openWipeModal(DEV_ID)">Xóa dữ liệu app</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="authModal" class="hidden overlay-dark">
+        <div class="auth-card modal-card stack">
+            <h3>Xác Thực Admin</h3>
+            <input id="authUser" placeholder="Tài khoản admin">
+            <input id="authPass" type="password" placeholder="Mật khẩu">
+            <div class="row-gap">
+                <button type="button" id="authSubmitBtn" class="btn-primary">Xác nhận</button>
+                <button type="button" id="authCloseBtn" class="btn-soft">Đóng</button>
+            </div>
+            <div id="authMsg" style="font-size:12px; color:var(--red-600);"></div>
+        </div>
+    </div>
+
+    <div id="wipeModal" class="hidden overlay-dark">
+        <div class="auth-card wipe-card stack">
+            <h3 style="color:var(--red-600);">Xóa Dữ Liệu &amp; Hướng Dẫn Gỡ Cài Đặt</h3>
+            <p style="font-size:13px;">Thiết bị: <code id="wipeTargetDev"></code>. Trình duyệt không thể tự gỡ app, nhưng có thể xóa sạch dữ liệu lưu trữ của app ngay dưới đây.</p>
+            <div class="sub-card" style="font-size:12px;">
+                <b>Android:</b> Cài đặt → Ứng dụng → chọn app → Gỡ cài đặt.<br>
+                <b>iPhone:</b> Nhấn giữ icon trên màn hình chính → Xóa ứng dụng.
+            </div>
+            <div class="row-gap">
+                <button type="button" class="btn-red" onclick="executeAppDataWipe()">Xóa hết dữ liệu app ngay</button>
+                <button type="button" class="btn-soft" onclick="$('wipeModal').classList.add('hidden')">Hủy</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="toast" class="hidden"></div>
+
+    <script>
+        const SUPABASE_URL = "https://uiouuhqbkuoaqwvmsvix.supabase.co";
+        const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVpb3V1aHFia3VvYXF3dm1zdml4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcyMzcwNjksImV4cCI6MjExMjgxMzA2OX0.f_RiFqvWbCff-v_uA4ibgi-L-JCNdWPPu1ZF5LGPcKg";
+        const DEFAULT_APK_URL = "https://github.com/<user>/<repo>/releases/latest/download/app-release.apk";
+        const NativeMonitor = window.Capacitor?.Plugins?.DeviceMonitor || null;
+
+        const $ = id => document.getElementById(id);
+        const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+        const pad2 = n => String(Math.max(0, Math.floor(n))).padStart(2, "0");
+        const fmtClock = s => `${pad2(Math.floor(Math.max(0, s) / 60))}:${pad2(Math.max(0, s) % 60)}`;
+
+        let deferredInstallPrompt = null;
+
+        function computeDeviceFingerprint() {
+            const raw = [navigator.userAgent, navigator.language, Intl.DateTimeFormat().resolvedOptions().timeZone, screen.width + "x" + screen.height].join("|");
+            let h = 2166136261;
+            for (let i = 0; i < raw.length; i++) { h ^= raw.charCodeAt(i); h = Math.imul(h, 16777619); }
+            return "FP-" + (h >>> 0).toString(16).toUpperCase();
+        }
+        const DEVICE_FP = computeDeviceFingerprint();
+        const DEV_ID = (() => {
+            let id = localStorage.getItem("phone_reg_dev_id");
+            if (!id) { id = "PHONE-" + DEVICE_FP.slice(3, 7) + "-" + Date.now().toString(36).slice(-4).toUpperCase(); localStorage.setItem("phone_reg_dev_id", id); }
+            return id;
+        })();
+
+        let accounts = JSON.parse(localStorage.getItem("mil_accounts_v1") || "null") || [
+            { username: "admin", password: "Admin@2026", role: "admin" },
+            { username: "user01", password: "User@2026", role: "user" }
+        ];
+        let serverConfig = JSON.parse(localStorage.getItem("mil_server_cfg_v1") || JSON.stringify({ reportUrl: "", apkUrl: DEFAULT_APK_URL }));
+        let serverLogs = JSON.parse(localStorage.getItem("mil_server_logs_v1") || "[]");
+        let appUsageLogs = JSON.parse(localStorage.getItem("mil_app_usage_logs_v1") || "[]");
+        let adminOwnerDeviceId = localStorage.getItem("mil_admin_owner_device_v1") || DEV_ID;
+        let devicesById = JSON.parse(localStorage.getItem("phone_reg_devices_map_v1") || "{}");
+        if (!devicesById[DEV_ID]) {
+            devicesById[DEV_ID] = { device_id: DEV_ID, fingerprint: DEVICE_FP, assetTag: "", owner: "", quotaSec: 60, usedSec: 0, locked: false, overtimeReported: false };
+        }
+        let session = JSON.parse(sessionStorage.getItem("phone_reg_session_v1") || "null");
+        let simInterval = null, lockCountdownTimer = null, countdownRemaining = 5;
+
+        const isAdmin = () => Boolean(session && session.role === "admin" && adminOwnerDeviceId === DEV_ID);
+        const getMyDev = () => devicesById[DEV_ID];
+
+        function showToast(msg) {
+            const t = $("toast"); t.textContent = msg; t.classList.remove("hidden");
+            clearTimeout(window._tt); window._tt = setTimeout(() => t.classList.add("hidden"), 3000);
+        }
+        function saveAll() {
+            localStorage.setItem("mil_accounts_v1", JSON.stringify(accounts));
+            localStorage.setItem("mil_admin_owner_device_v1", adminOwnerDeviceId);
+            localStorage.setItem("phone_reg_devices_map_v1", JSON.stringify(devicesById));
+            localStorage.setItem("mil_server_cfg_v1", JSON.stringify(serverConfig));
+            localStorage.setItem("mil_server_logs_v1", JSON.stringify(serverLogs));
+            localStorage.setItem("mil_app_usage_logs_v1", JSON.stringify(appUsageLogs));
+        }
+
+        async function syncNativeUsageToApp() {
+            if (!NativeMonitor) {
+                showToast("Đang chạy trên web/PWA: hãy dùng APK Capacitor để đọc UsageStats.");
+                return;
+            }
+            const perm = await NativeMonitor.hasUsagePermission();
+            if (!perm.granted) {
+                await NativeMonitor.openUsageSettings();
+                showToast("Hãy bật Quyền truy cập dữ liệu sử dụng rồi bấm đồng bộ lại.");
+                return;
+            }
+            const res = await NativeMonitor.getUsageStats({ hours: 24 });
+            const items = res.items || [];
+            const now = Date.now();
+            items.forEach(it => {
+                appUsageLogs.unshift({
+                    id: "NAT-" + it.packageName + "-" + now,
+                    device_id: DEV_ID,
+                    appName: it.appName || it.packageName,
+                    durationMin: Math.max(1, Math.round((it.totalTimeMs || 0) / 60000)),
+                    category: "Native",
+                    packageId: it.packageName,
+                    timestamp: now
+                });
+            });
+            saveAll();
+            renderUsedAppsSection();
+            showToast(`Đã đồng bộ ${items.length} ứng dụng từ Android.`);
+        }
+
+        async function triggerNativeLock(secondsLeft = 5) {
+            if (NativeMonitor?.showLockScreen) {
+                await NativeMonitor.showLockScreen({
+                    deviceId: DEV_ID,
+                    countdownSec: secondsLeft,
+                    message: "Hết thời gian sử dụng. Chờ Admin mở khóa."
+                });
+            }
+        }
+
+        window.addEventListener("beforeinstallprompt", e => {
+            e.preventDefault();
+            deferredInstallPrompt = e;
+            const b = $("installAndroidBtn");
+            if (b) b.textContent = "Cài nhanh PWA (Sẵn sàng)";
+        });
+
+        function setupInstallAndApkButtons() {
+            const apkBtn = $("downloadApkBtn");
+            const androidBtn = $("installAndroidBtn");
+            const iphoneBtn = $("installIphoneBtn");
+            const help = $("installHelp");
+            const isSecure = location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1";
+
+            if (apkBtn) {
+                apkBtn.addEventListener("click", () => {
+                    const url = (serverConfig.apkUrl || DEFAULT_APK_URL).trim();
+                    if (!url || url.includes("<user>/<repo>")) {
+                        help.innerHTML = "<b>Chưa gắn link file .APK thật.</b> Admin hãy vào mục <i>Điều Khiển Admin</i> để dán URL từ GitHub Releases hoặc Supabase Storage.";
+                        help.classList.remove("hidden");
+                        showToast("Chưa cấu hình đường dẫn tải file .APK.");
+                        return;
+                    }
+                    const a = document.createElement("a");
+                    a.href = url; a.download = "Giam-Sat-Thiet-Bi.apk"; a.rel = "noopener";
+                    document.body.appendChild(a); a.click(); a.remove();
+                    showToast("Đang tải file .APK...");
+                });
+            }
+            if (androidBtn) {
+                androidBtn.addEventListener("click", async () => {
+                    if (deferredInstallPrompt) {
+                        deferredInstallPrompt.prompt(); await deferredInstallPrompt.userChoice; deferredInstallPrompt = null; return;
+                    }
+                    help.textContent = !isSecure
+                        ? "Trình duyệt chỉ cho cài PWA qua HTTPS."
+                        : "Trên Android (Chrome/Edge): menu ⋮ → Cài đặt ứng dụng / Thêm vào màn hình chính.";
+                    help.classList.remove("hidden");
+                });
+            }
+            if (iphoneBtn) {
+                iphoneBtn.addEventListener("click", () => {
+                    help.textContent = "Trên iPhone (Safari): Chia sẻ → Thêm vào MH chính → Thêm.";
+                    help.classList.remove("hidden");
+                });
+            }
+            if ("serviceWorker" in navigator && isSecure && !NativeMonitor) {
+                navigator.serviceWorker.register("./sw.js", { scope: "./" }).catch(() => {});
+            }
+        }
+
+        function syncDeviceSelectors() {
+            const ids = Object.keys(devicesById);
+            const opts = ids.map(id => `<option value="${esc(id)}">${esc(id)}${devicesById[id].owner ? " (" + esc(devicesById[id].owner) + ")" : ""}</option>`).join("");
+            if ($("admTargetDevId")) { const cur = $("admTargetDevId").value; $("admTargetDevId").innerHTML = opts; if (cur && devicesById[cur]) $("admTargetDevId").value = cur; }
+            if ($("appLogDeviceSelect")) { const cur = $("appLogDeviceSelect").value; $("appLogDeviceSelect").innerHTML = `<option value="ALL">Tất cả máy</option>` + opts; if (cur) $("appLogDeviceSelect").value = cur; }
+            if ($("logDeviceSelect")) { const cur = $("logDeviceSelect").value; $("logDeviceSelect").innerHTML = opts; if (cur && devicesById[cur]) $("logDeviceSelect").value = cur; }
+        }
+
+        function renderUsedAppsSection() {
+            const devFilter = $("appLogDeviceSelect")?.value || "ALL";
+            const period = $("appLogPeriodSelect")?.value || "ALL";
+            const now = Date.now();
+            const filtered = appUsageLogs.filter(l => {
+                if (devFilter !== "ALL" && l.device_id !== devFilter) return false;
+                if (period === "TODAY" && (now - l.timestamp) > 86400000) return false;
+                if (period === "7D" && (now - l.timestamp) > 7 * 86400000) return false;
+                return true;
+            });
+            const summaryMap = {};
+            filtered.forEach(l => {
+                const k = l.appName.toLowerCase();
+                if (!summaryMap[k]) summaryMap[k] = { appName: l.appName, category: l.category, opens: 0, minutes: 0, lastAt: 0 };
+                summaryMap[k].opens += 1; summaryMap[k].minutes += l.durationMin; summaryMap[k].lastAt = Math.max(summaryMap[k].lastAt, l.timestamp);
+            });
+            const summary = Object.values(summaryMap).sort((a, b) => b.minutes - a.minutes);
+            $("appSummaryCount").textContent = summary.length;
+            $("appSummaryMinutes").textContent = filtered.reduce((s, l) => s + l.durationMin, 0) + "p";
+            $("appSummaryOpens").textContent = filtered.length;
+            $("statAppsCount").textContent = appUsageLogs.length;
+
+            $("usedAppsSummaryBody").innerHTML = summary.map(s => `<tr>
+                <td><b>${esc(s.appName)}</b></td><td>${esc(s.category)}</td><td>${s.opens}</td><td>${s.minutes}p</td><td>${new Date(s.lastAt).toLocaleString("vi-VN")}</td>
+            </tr>`).join("") || `<tr><td colspan="5" class="text-muted">Chưa có dữ liệu.</td></tr>`;
+
+            $("usedAppsHistoryList").innerHTML = filtered.slice(0, 25).map(l => `<div class="sub-card row-between text-xs">
+                <span><b>${esc(l.appName)}</b> • <code>${esc(l.device_id)}</code> (${esc(l.category)})</span>
+                <span>${l.durationMin}p • ${new Date(l.timestamp).toLocaleTimeString("vi-VN")}</span>
+            </div>`).join("");
+        }
+
+        $("appUsageLogForm").addEventListener("submit", e => {
+            e.preventDefault();
+            appUsageLogs.unshift({
+                id: "LOG-" + Date.now(), device_id: $("logDeviceSelect").value || DEV_ID,
+                appName: $("logAppName").value.trim(), durationMin: Math.max(1, Number($("logDurationMin").value) || 1),
+                category: $("logCategory").value, packageId: $("logPackageId").value.trim(), timestamp: Date.now()
+            });
+            saveAll(); e.target.reset(); renderUsedAppsSection(); showToast("Đã ghi nhận sử dụng ứng dụng.");
+        });
+
+        function renderAdminDevices() {
+            const body = $("adminDevicesBody");
+            if (!body) return;
+            body.innerHTML = Object.values(devicesById).map(d => `<tr>
+                <td><code>${esc(d.device_id)}</code></td>
+                <td><b>${esc(d.owner || "—")}</b><div class="text-xs text-muted">${esc(d.assetTag || d.fingerprint)}</div></td>
+                <td>${(d.usedSec / 60).toFixed(1)} / ${Math.max(0, Math.round(d.quotaSec / 60))} phút</td>
+                <td><span class="badge ${d.locked ? "badge-red" : "badge-green"}">${d.locked ? "Đã khóa" : "Hoạt động"}</span></td>
+                <td class="row-gap">
+                    <button type="button" class="btn-soft" onclick="$('admTargetDevId').value='${esc(d.device_id)}'">Chọn</button>
+                    <button type="button" class="btn-${d.locked ? "emerald" : "red"}" onclick="toggleLockDevice('${esc(d.device_id)}')">${d.locked ? "Mở khóa" : "Khóa"}</button>
+                </td>
+            </tr>`).join("");
+        }
+
+        function toggleLockDevice(id) {
+            if (!isAdmin()) return showToast("Chỉ Admin mới có quyền.");
+            const d = devicesById[id]; if (!d) return;
+            d.locked = !d.locked;
+            if (!d.locked && d.usedSec >= d.quotaSec) d.quotaSec = d.usedSec + 900;
+            if (d.locked && id === DEV_ID) triggerNativeLock(0);
+            saveAll(); renderAll();
+        }
+
+        $("admUnlockBtn").addEventListener("click", () => {
+            if (!isAdmin()) return showToast("Chỉ Admin mới có quyền.");
+            const d = devicesById[$("admTargetDevId").value]; if (!d) return;
+            d.locked = false; d.quotaSec = Math.max(d.quotaSec, d.usedSec) + Math.max(1, Number($("admExtendMin").value) || 15) * 60; d.overtimeReported = false;
+            clearInterval(lockCountdownTimer); lockCountdownTimer = null; $("expiryWarningBanner").classList.add("hidden");
+            saveAll(); renderAll();
+        });
+        $("admSetQuotaBtn").addEventListener("click", () => {
+            if (!isAdmin()) return showToast("Chỉ Admin mới có quyền.");
+            const d = devicesById[$("admTargetDevId").value]; if (!d) return;
+            d.quotaSec = Math.max(1, Number($("admSetQuotaMin").value) || 30) * 60; d.locked = d.usedSec >= d.quotaSec; d.overtimeReported = false;
+            saveAll(); renderAll();
+        });
+        $("admLockBtn").addEventListener("click", () => {
+            if (!isAdmin()) return showToast("Chỉ Admin mới có quyền.");
+            const d = devicesById[$("admTargetDevId").value]; if (!d) return;
+            d.locked = true;
+            if (d.device_id === DEV_ID) triggerNativeLock(0);
+            saveAll(); renderAll();
+        });
+
+        function buildWipeQrUrl(devId) {
+            const base = location.origin + location.pathname;
+            const token = btoa(devId + ":" + DEVICE_FP).slice(0, 16);
+            return `${base}?action=wipe&dev=${encodeURIComponent(devId)}&token=${encodeURIComponent(token)}`;
+        }
+        function renderWipeQr() {
+            const url = buildWipeQrUrl(DEV_ID);
+            $("qrWipeUrlText").textContent = url;
+            if (window.QRCode && typeof QRCode.toCanvas === "function") QRCode.toCanvas($("qrWipeCanvas"), url, { width: 180, margin: 1 }, () => {});
+        }
+        function openWipeModal(devId) { $("wipeTargetDev").textContent = `${devId} (${DEVICE_FP})`; $("wipeModal").classList.remove("hidden"); }
+        async function executeAppDataWipe() {
+            clearInterval(simInterval); clearInterval(lockCountdownTimer);
+            localStorage.clear(); sessionStorage.clear();
+            if ("caches" in window) { const keys = await caches.keys(); await Promise.all(keys.map(k => caches.delete(k))); }
+            if ("serviceWorker" in navigator) { const regs = await navigator.serviceWorker.getRegistrations(); await Promise.all(regs.map(r => r.unregister())); }
+            showToast("Đã xóa sạch dữ liệu app.");
+            setTimeout(() => { location.href = location.origin + location.pathname; }, 800);
+        }
+
+        async function reportOvertimeToServer(dev) {
+            if (dev.overtimeReported) return;
+            dev.overtimeReported = true;
+            const payload = {
+                event: "device_overtime", device_id: dev.device_id, fingerprint: dev.fingerprint,
+                asset_tag: dev.assetTag, owner: dev.owner, used_sec: dev.usedSec, quota_sec: dev.quotaSec,
+                reported_at: new Date().toISOString()
+            };
+            serverLogs.unshift(payload); saveAll(); renderServerLogs();
+            const targetUrl = serverConfig.reportUrl || `${SUPABASE_URL}/rest/v1/device_overtime_alerts`;
+            try {
+                await fetch(targetUrl, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json", "apikey": SUPABASE_ANON_KEY, "Authorization": `Bearer ${SUPABASE_ANON_KEY}`, "Prefer": "return=minimal" },
+                    body: JSON.stringify(payload)
+                });
+                $("serverSyncBadge").textContent = "Máy chủ: Đã gửi cảnh báo quá giờ";
+            } catch {
+                $("serverSyncBadge").textContent = "Máy chủ: Lưu log chờ đồng bộ";
+            }
+        }
+
+        function triggerExpiryCountdownAndLock() {
+            const dev = getMyDev();
+            if (lockCountdownTimer || dev.locked) return;
+            countdownRemaining = 5;
+            $("expiryWarningBanner").classList.remove("hidden");
+            $("expiryCountdownBadge").textContent = countdownRemaining + "s";
+            $("expiryWarningText").textContent = `Sắp hết thời gian sử dụng! Đang báo máy chủ và khóa sau ${countdownRemaining} giây.`;
+            reportOvertimeToServer(dev);
+            lockCountdownTimer = setInterval(() => {
+                countdownRemaining -= 1;
+                $("expiryCountdownBadge").textContent = Math.max(0, countdownRemaining) + "s";
+                $("expiryWarningText").textContent = `Sắp hết thời gian sử dụng! Máy sẽ khóa sau ${Math.max(0, countdownRemaining)} giây.`;
+                if (countdownRemaining <= 0) {
+                    clearInterval(lockCountdownTimer); lockCountdownTimer = null;
+                    dev.locked = true; saveAll();
+                    $("expiryWarningBanner").classList.add("hidden");
+                    triggerNativeLock(0);
+                    renderAll();
+                }
+            }, 1000);
+        }
+
+        function updateTimerUI() {
+            const dev = getMyDev();
+            const rem = (dev.quotaSec || 0) - (dev.usedSec || 0);
+            $("timerBadge").textContent = dev.locked ? "Đã khóa" : "Còn lại: " + fmtClock(rem);
+            if (rem <= 5 && rem > 0 && !dev.locked && !lockCountdownTimer) {
+                $("expiryWarningBanner").classList.remove("hidden");
+                $("expiryCountdownBadge").textContent = rem + "s";
+                $("expiryWarningText").textContent = `Sắp hết thời gian sử dụng! Còn ${rem} giây.`;
+            }
+            if (rem <= 0 && !dev.locked) triggerExpiryCountdownAndLock();
+            $("lockOverlay").classList.toggle("hidden", !(dev.locked && !isAdmin()));
+            $("lockDetails").textContent = `Máy ${dev.device_id} (${dev.fingerprint}) đã hết định mức (${dev.quotaSec}s) và đã báo về máy chủ.`;
+        }
+
+        function startSim() {
+            clearInterval(simInterval);
+            simInterval = setInterval(() => {
+                const dev = getMyDev();
+                if (!dev.locked) { dev.usedSec = (dev.usedSec || 0) + 1; saveAll(); }
+                updateTimerUI();
+            }, 1000);
+        }
+
+        function renderServerLogs() {
+            $("serverEventLog").innerHTML = serverLogs.slice(0, 15).map(l => `<div>• <code>${esc(l.device_id)}</code> — ${esc(l.event)} (${l.used_sec}/${l.quota_sec}s) lúc ${esc(l.reported_at)}</div>`).join("") || `<div class="text-muted">Chưa có sự kiện quá giờ.</div>`;
+        }
+        function saveServerConfig() { serverConfig.reportUrl = $("serverReportUrl").value.trim(); serverConfig.apkUrl = $("apkDownloadUrlInput").value.trim(); saveAll(); showToast("Đã lưu cấu hình."); }
+        function transferAdminDeviceToCurrent() { if (!isAdmin()) return showToast("Chỉ Admin mới có quyền."); adminOwnerDeviceId = DEV_ID; saveAll(); renderAll(); }
+
+        function renderAll() {
+            $("devIdBadge").textContent = `Máy: ${DEV_ID} | ${DEVICE_FP}`;
+            $("runtimeBadge").textContent = NativeMonitor ? "Capacitor APK" : "Web/PWA";
+            $("adminSection").classList.toggle("hidden", !isAdmin());
+            $("statTotal").textContent = Object.keys(devicesById).length;
+            $("statOnline").textContent = Object.values(devicesById).filter(d => !d.locked).length;
+            $("statOvertime").textContent = Object.values(devicesById).filter(d => d.overtimeReported).length;
+            $("serverReportUrl").value = serverConfig.reportUrl || "";
+            $("apkDownloadUrlInput").value = serverConfig.apkUrl || DEFAULT_APK_URL;
+            syncDeviceSelectors(); renderAdminDevices(); renderUsedAppsSection(); renderWipeQr(); renderServerLogs(); updateTimerUI();
+        }
+
+        const sigCanvas = $("sigCanvas"), sigCtx = sigCanvas.getContext("2d");
+        let drawing = false;
+        sigCtx.lineWidth = 2.5; sigCtx.strokeStyle = "#2d3722";
+        sigCanvas.addEventListener("pointerdown", e => { drawing = true; const r = sigCanvas.getBoundingClientRect(); sigCtx.beginPath(); sigCtx.moveTo((e.clientX - r.left) * (sigCanvas.width / r.width), (e.clientY - r.top) * (sigCanvas.height / r.height)); });
+        sigCanvas.addEventListener("pointermove", e => { if (!drawing) return; e.preventDefault(); const r = sigCanvas.getBoundingClientRect(); sigCtx.lineTo((e.clientX - r.left) * (sigCanvas.width / r.width), (e.clientY - r.top) * (sigCanvas.height / r.height)); sigCtx.stroke(); });
+        window.addEventListener("pointerup", () => drawing = false);
+        $("clearSigBtn").addEventListener("click", () => sigCtx.clearRect(0, 0, sigCanvas.width, sigCanvas.height));
+
+        $("saveSlipBtn").addEventListener("click", () => {
+            const dev = getMyDev();
+            dev.owner = $("slipName").value.trim() || "Người dùng";
+            dev.assetTag = $("slipAssetTag").value.trim() || DEVICE_FP;
+            dev.quotaSec = Math.max(5, (Number($("slipQuota").value) || 1) * 60);
+            dev.usedSec = 0; dev.locked = false; dev.overtimeReported = false;
+            clearInterval(lockCountdownTimer); lockCountdownTimer = null; $("expiryWarningBanner").classList.add("hidden");
+            saveAll(); renderAll(); $("slipMsg").textContent = `Đã lưu phiếu với mã định danh ${dev.assetTag}.`;
+        });
+
+        $("loginForm").addEventListener("submit", e => {
+            e.preventDefault();
+            const u = $("loginUser").value.trim().toLowerCase(), p = $("loginPass").value;
+            const acc = accounts.find(a => a.username === u && a.password === p);
+            if (!acc) return showToast("Sai tài khoản hoặc mật khẩu.");
+            session = { user: acc.username, role: acc.role };
+            sessionStorage.setItem("phone_reg_session_v1", JSON.stringify(session));
+            $("loginScreen").classList.add("hidden"); $("mainApp").classList.remove("hidden");
+            renderAll(); startSim();
+        });
+        function logout() { clearInterval(simInterval); session = null; sessionStorage.removeItem("phone_reg_session_v1"); $("mainApp").classList.add("hidden"); $("loginScreen").classList.remove("hidden"); }
+        function openAuthModal() { $("authModal").classList.remove("hidden"); }
+        $("authCloseBtn").addEventListener("click", () => $("authModal").classList.add("hidden"));
+        $("authSubmitBtn").addEventListener("click", () => {
+            const u = $("authUser").value.trim().toLowerCase(), p = $("authPass").value;
+            const acc = accounts.find(a => a.username === u && a.role === "admin" && a.password === p);
+            if (!acc) { $("authMsg").textContent = "Xác thực Admin thất bại."; return; }
+            session = { user: acc.username, role: "admin" }; adminOwnerDeviceId = DEV_ID;
+            getMyDev().locked = false; clearInterval(lockCountdownTimer); lockCountdownTimer = null;
+            saveAll(); $("authModal").classList.add("hidden"); renderAll();
+        });
+
+        window.addEventListener("DOMContentLoaded", () => {
+            $("loginDevId").textContent = `${DEV_ID} (${DEVICE_FP})`;
+            setupInstallAndApkButtons();
+            const params = new URLSearchParams(location.search);
+            $("loadingScreen").classList.add("hidden");
+            if (params.get("action") === "wipe") { $("mainApp").classList.remove("hidden"); openWipeModal(params.get("dev") || DEV_ID); return; }
+            if (session) { $("mainApp").classList.remove("hidden"); renderAll(); startSim(); }
+            else { $("loginScreen").classList.remove("hidden"); }
+        });
+    </script>
+</body>
+</html>
